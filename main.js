@@ -26,13 +26,44 @@ controls.enableDamping = true;
 controls.minDistance = 10;
 controls.maxDistance = 2000;
 
-// Starfield background
+// Starfield background (robust): try CubeTexture, fallback to procedural stars
 const loader = new THREE.TextureLoader();
 loader.setCrossOrigin('anonymous');
-loader.load('https://images.unsplash.com/photo-1444703686981-a3abbc4d4fe3?q=80&w=1920&auto=format&fit=crop', (tex) => {
-  tex.colorSpace = THREE.SRGBColorSpace;
-  scene.background = tex;
-});
+
+function setCubeBackground() {
+  return new Promise((resolve, reject) => {
+    const cube = new THREE.CubeTextureLoader();
+    cube.setCrossOrigin('anonymous');
+    const base = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/cube/MilkyWay/';
+    const files = ['dark-s_px.jpg','dark-s_nx.jpg','dark-s_py.jpg','dark-s_ny.jpg','dark-s_pz.jpg','dark-s_nz.jpg'];
+    cube.load(files.map(f => base + f), (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      scene.background = tex;
+      resolve();
+    }, undefined, (err) => reject(err));
+  });
+}
+
+function setProceduralStars() {
+  const stars = new THREE.BufferGeometry();
+  const count = 4000;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const r = 1200 * Math.cbrt(Math.random());
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    positions[i*3+0] = r * Math.sin(phi) * Math.cos(theta);
+    positions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+    positions[i*3+2] = r * Math.cos(phi);
+  }
+  stars.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({ color: 0x9ec9ff, size: 1.2, sizeAttenuation: true });
+  const pts = new THREE.Points(stars, mat);
+  pts.renderOrder = -1;
+  scene.add(pts);
+}
+
+setCubeBackground().catch(() => setProceduralStars());
 
 // Interaction state and containers will be added in later steps.
 const raycaster = new THREE.Raycaster();
